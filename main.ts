@@ -19,12 +19,14 @@ return x!=y?x-y:(a>b)-(a<b);
 };
 const look=(v,q,t)=>{
 let g=-1,k=-1;
-Q:for(let r=q[1];r<=q[3];r++)for(let c=q[0];c<=q[2];c++){
+it([['g',...q]],M=>{
 k++;
-if((M=cellVal(c,r))==null||err(M)||rk(M)!=rk(v))continue;
+if(M==null||err(M)||rk(M)!=rk(v))return;
 const o=ord(M,v);
-if(!t){if(!o)return k;}else if(t==1?o<=0:o>=0)g=k;else break Q;
-}
+if(!t){if(!o){g=k;return 1;}}
+else if(t==1?o<=0:o>=0)g=k;
+else return 1;
+});
 return g;
 };
 const bin=(op,a,b)=>{
@@ -32,7 +34,7 @@ if(op=='&')return err(M=toTxt(a))?M:err(U=toTxt(b))?U:M+U;
 if(op>'9'&&op!='^'){
 if(err(a))return a;if(err(b))return b;
 const o=ord(a,b);
-return o?o<0?op[0]=='<':op.includes('>'):op.includes('=');
+return o?o<0?op<'=':op.includes('>'):op.includes('=');
 }
 if(err(X=toNum(a)))return X;
 if(err(U=toNum(b)))return U;
@@ -67,6 +69,7 @@ if(U==null)return A;
 const q=rect(a[1]);if(!q)return V;
 return[U,q];
 };
+const lu=(a,f)=>{const z=lk(a);return err(z)?z:f(z[0],z[1]);};
 const side=(a,l)=>{
 const t=toTxt(ev(a[0]));if(err(t))return t;
 if(err(U=a[1]?na(a,1):1))return U;
@@ -86,15 +89,14 @@ MIN:a=>ag(a,2),
 MAX:a=>ag(a,3),
 COUNT:a=>{let n=0;it(a,(v,q)=>{if(q){v===+v&&n++;}else if(v!=null&&!err(toNum(v)))n++;});return n;},
 IF:a=>(U=toBool(ev(a[0])),err(U)?U:U?ev(a[1]):a[2]?ev(a[2]):!1),
-VLOOKUP:a=>{
-const z=lk(a);if(err(z))return z;
-const v=z[0],q=z[1],col=na(a,2);if(err(col))return col;
+VLOOKUP:a=>lu(a,(v,q)=>{
+const col=na(a,2);if(err(col))return col;
 if(err(U=a[3]?toBool(ev(a[3])):!0))return U;
 if(col<1)return V;
 if(col>q[2]-q[0]+1)return Z;
 const k=look(v,[q[0],q[1],q[0],q[3]],U?1:0);
 return k<0?A:cellVal(q[0]+col-1,q[1]+k);
-},
+}),
 INDEX:a=>{
 const q=rect(a[0]);if(!q)return V;
 let row=na(a,1),col=1;if(err(row))return row;
@@ -104,14 +106,12 @@ if(row<1||col<1)return V;
 if(row>q[3]-q[1]+1||col>q[2]-q[0]+1)return Z;
 return cellVal(q[0]+col-1,q[1]+row-1);
 },
-MATCH:a=>{
-const z=lk(a);if(err(z))return z;
-const v=z[0],q=z[1];
+MATCH:a=>lu(a,(v,q)=>{
 let t=a[2]?na(a,2):1;if(err(t))return t;t=Math.sign(t);
 if(q[1]!=q[3]&&q[0]!=q[2])return A;
 const k=look(v,q,t);
 return k<0?A:k+1;
-},
+}),
 CONCAT:a=>{let s='';const r=it(a,v=>{const t=toTxt(v);if(err(t))return t;s+=t;});return r||s;},
 LEFT:a=>side(a,1),
 RIGHT:a=>side(a,0),
@@ -133,7 +133,7 @@ const TR=/\s*(?:(\d+\.?\d*)|("(?:[^"]|"")*")|(\$?[A-Z]\$?[1-9]\d{0,2}(?::\$?[A-Z
 let S,T,B;
 const tk=()=>TR.exec(S);
 const rf=v=>{const q=v.replace(/\$/g,'').split(':');const a=rc(q[0]);if(q.length<2)return['r',...a];const b=rc(q[1]);return['g',mn(a[0],b[0]),mn(a[1],b[1]),mx(a[0],b[0]),mx(a[1],b[1])];};
-const parse=s=>{S=s;TR.lastIndex=0;B=[];T=tk();const e=P(4);return e;};
+const parse=s=>{S=s;TR.lastIndex=0;B=[];T=tk();return P(4);};
 const L=['^','*/','+-','&','<>=<='];
 const P=d=>{
 let a=d?P(d-1):pc();
@@ -146,7 +146,7 @@ if(M[1]||M[2])return['l',M[1]?+M[1]:M[2].slice(1,-1).replace(/""/g,'"')];
 if(M[3]){B.push(rect(U=rf(M[3])));return U;}
 if(M[4]){
 const w=M[4].toUpperCase();
-if(T?.[5]=='('){T=tk();const a=[];for(;;){a.push(P(4));if(T?.[5]!=',')break;T=tk();}T=tk();return['f',w,a];}
+if(T?.[5]=='('){T=tk();const a=[];for(;;){a.push(P(4));if(T?.[5]!=',')break;T=tk();}T=tk();if(!(U=FN[w]))return['l',H];if((X=AR.indexOf(w))>0&&(a.length<AR[X-2]||a.length>AR[X-1]))return['l',V];return['f',w,a];}
 return(U=['TRUE','FALSE'].indexOf(w))<0?['n',w]:['l',!U];
 }
 if(M[5]=='('){const e=P(4);T=tk();return e;}
@@ -166,12 +166,7 @@ case'r':return cellVal(n[1],n[2]);
 case'g':return V;
 case'n':return H;
 case'u':case'p':return err(U=toNum(ev(n[1])))?U:n[0]=='u'?-U:U/100;
-case'f':{
-if(!(U=FN[n[1]]))return H;
-const i=AR.indexOf(n[1]);
-if(i>0&&(n[2].length<AR[i-2]||n[2].length>AR[i-1]))return V;
-return U(n[2]);
-}
+case'f':return FN[n[1]](n[2]);
 case'b':return bin(n[1],ev(n[2]),ev(n[3]));
 }
 };
@@ -190,8 +185,9 @@ G[r*26+c]=o;out.push([ref,o]);
 }else G[r*26+c]=con[0]=="'"?con.slice(1):{TRUE:!0,FALSE:!1}[con]??(/^-?\d+(\.\d+)?$/.test(con)?+con:con);
 }
 for(const[,o]of out){
-const v=new Set,s=[];dp(o,z=>s.push(z));
-while(s.length){const z=s.pop();if(z===o){o.c=1;break;}if(!v.has(z))v.add(z),dp(z,w=>s.push(w));}
+const v=new Set;let h=0;
+const dfs=z=>dp(z,w=>{if(w===o)h=1;else if(!v.has(w))v.add(w),dfs(w);});
+dfs(o);if(h)o.c=1;
 }
 f.mkdirSync(O+p,{recursive:!0});
 f.writeFileSync(O+p+'/values.txt',out.map(([r,o])=>r+'\t'+fmt(cellVal(o.x,o.y))+'\n').join(''));
